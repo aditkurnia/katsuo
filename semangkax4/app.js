@@ -66,6 +66,22 @@ const btnCloseModal = document.getElementById("btnCloseModal");
 const btnCopyScript = document.getElementById("btnCopyScript");
 const scriptCodeBlock = document.getElementById("scriptCodeBlock");
 
+// Class Share Modals
+const classShareModal = document.getElementById("classShareModal");
+const btnCloseClassShare = document.getElementById("btnCloseClassShare");
+const classShareSubtitle = document.getElementById("classShareSubtitle");
+const chkOnlyAvailable = document.getElementById("chkOnlyAvailable");
+const shareCodesBadge = document.getElementById("shareCodesBadge");
+const txtClassSharePreview = document.getElementById("txtClassSharePreview");
+const btnSendWaClass = document.getElementById("btnSendWaClass");
+const btnCopyWaClass = document.getElementById("btnCopyWaClass");
+
+const classSelectModal = document.getElementById("classSelectModal");
+const btnCloseClassSelect = document.getElementById("btnCloseClassSelect");
+const classListContainer = document.getElementById("classListContainer");
+
+let activeShareData = { className: "", codes: [] };
+
 // Bottom Nav
 const navItems = document.querySelectorAll(".bottom-nav .nav-item");
 
@@ -381,40 +397,51 @@ formSingle.addEventListener("submit", async (e) => {
   }
 });
 
-// 2. Batch Generator
+// 2. Batch Generator (Generate Kode 1 Kelas)
 formBatch.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const prefix = inputPrefix.value.trim().toUpperCase();
+  const prefix = inputPrefix.value.trim().toUpperCase() || "SX4";
   const count = parseInt(inputBatchCount.value, 10) || 5;
-  const note = inputBatchNote.value.trim();
+  const note = inputBatchNote.value.trim() || `Kelas ${prefix}`;
 
   if (count < 1 || count > 50) {
-    showToast("Jumlah kode 1 - 50", "error");
+    showToast("Jumlah kode antara 1 - 50", "error");
     return;
   }
 
   btnSubmitBatch.disabled = true;
-  btnSubmitBatch.textContent = `Membuat ${count} kode...`;
+  btnSubmitBatch.innerHTML = `<span class="spinner-border spinner-border-sm" role="status"></span> Membuat ${count} kode...`;
 
   let successCount = 0;
+  const createdCodes = [];
+
   for (let i = 1; i <= count; i++) {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const code = `${prefix}${randomSuffix}`;
-    const name = note ? `${note} #${i}` : `Siswa #${i}`;
+    const name = `${note} #${i}`;
 
     try {
       const res = await callApi({ action: "add", code, name });
-      if (res.status === "success") successCount++;
+      if (res.status === "success") {
+        successCount++;
+        createdCodes.push({ code, name, deviceId: "", status: "AKTIF" });
+      }
     } catch (e) {
       // continue
     }
   }
 
   btnSubmitBatch.disabled = false;
-  btnSubmitBatch.textContent = "Generate Sekarang";
-  showToast(`✅ Berhasil membuat ${successCount} kode massal!`, "success");
-  loadData();
-  switchTab("keys");
+  btnSubmitBatch.innerHTML = `<i class="bi bi-whatsapp"></i> <span>Generate & Kirim WA 1 Kelas</span>`;
+
+  if (successCount > 0) {
+    showToast(`✅ Berhasil membuat ${successCount} kode untuk ${note}!`, "success");
+    loadData();
+    // Langsung buka modal format pesan WhatsApp 1 kelas siap kirim
+    openClassShareModal(note, createdCodes);
+  } else {
+    showToast("Gagal membuat kode aktivasi massal", "error");
+  }
 });
 
 // 3. Reset Device ID (Ganti HP)
@@ -574,6 +601,21 @@ function setupEventListeners() {
       closeScriptModal();
     });
   });
+
+  // Class Share Modal Events
+  btnCloseClassShare.addEventListener("click", closeClassShareModal);
+  classShareModal.addEventListener("click", (e) => {
+    if (e.target === classShareModal) closeClassShareModal();
+  });
+
+  btnCloseClassSelect.addEventListener("click", closeClassSelectModal);
+  classSelectModal.addEventListener("click", (e) => {
+    if (e.target === classSelectModal) closeClassSelectModal();
+  });
+
+  chkOnlyAvailable.addEventListener("change", updateClassSharePreview);
+  btnSendWaClass.addEventListener("click", sendWhatsAppClass);
+  btnCopyWaClass.addEventListener("click", copyWhatsAppClassText);
 }
 
 function generateRandomSingle() {
@@ -600,14 +642,169 @@ function shareToWhatsApp(code, name) {
 }
 
 function openShareSheet() {
-  const available = allItems.filter(x => (x.status || "AKTIF").toUpperCase() !== "NONAKTIF" && (!x.deviceId || x.deviceId.trim() === ""));
-  if (available.length === 0) {
-    showToast("Belum ada kode siap pakai. Buat kode terlebih dahulu!", "error");
-    switchTab("create");
+  // Buka pemilih kelas agar bisa kirim per kelas atau semua kode siap pakai
+  openClassPickerModal();
+}
+
+// ============================================================================
+// FITUR BAGIKAN KODE 1 KELAS KE WHATSAPP
+// ============================================================================
+
+function buildWhatsAppClassMessage(className, codes, onlyUnused = true) {
+  let filtered = codes;
+  if (onlyUnused) {
+    filtered = codes.filter(c => !c.deviceId || c.deviceId.trim() === "");
+  }
+  const cleanClassName = className && className !== "-" ? className : "Kelas / Rombel";
+  const totalCount = filtered.length;
+
+  let lines = [];
+  lines.push(`📢 *KODE AKTIVASI SOALPINTAR*`);
+  lines.push(`📚 *Kelas:* ${cleanClassName}`);
+  lines.push(`🔢 *Total:* ${totalCount} Siswa (Kode Unik)\n`);
+  lines.push(`Silakan gunakan salah satu kode aktivasi di bawah ini saat membuka aplikasi SoalPintar di HP masing-masing:\n`);
+
+  filtered.forEach((item, index) => {
+    // Format nama siswa jika ada nomor absen/nama
+    let label = "";
+    if (item.name && item.name !== "-") {
+      // Jika nama berakhiran #angka, ambil bagian #angka atau nama lengkap
+      label = ` — ${item.name}`;
+    }
+    lines.push(`${index + 1}. *${item.code}*${label}`);
+  });
+
+  lines.push(`\n⚠️ *PENTING / PERHATIAN:*`);
+  lines.push(`• 1 kode hanya dapat dipakai untuk 1 perangkat HP.`);
+  lines.push(`• Kode yang sudah dipakai di HP Anda TIDAK BISA dipindah atau dipakai teman.`);
+  lines.push(`• Masukkan kode aktivasi saat pertama kali aplikasi dibuka.`);
+
+  return lines.join("\n");
+}
+
+function openClassShareModal(className, codes) {
+  if (!codes || codes.length === 0) {
+    showToast("Tidak ada kode untuk kelas ini", "error");
     return;
   }
-  const first = available[0];
-  shareToWhatsApp(first.code, first.name);
+  activeShareData = { className, codes };
+  updateClassSharePreview();
+  classShareModal.classList.remove("hidden");
+}
+
+function updateClassSharePreview() {
+  if (!activeShareData || !activeShareData.codes) return;
+  const onlyUnused = chkOnlyAvailable.checked;
+  let filtered = activeShareData.codes;
+  if (onlyUnused) {
+    filtered = filtered.filter(c => !c.deviceId || c.deviceId.trim() === "");
+  }
+
+  const cleanName = activeShareData.className || "1 Kelas";
+  classShareSubtitle.textContent = `${cleanName} • ${filtered.length} Kode Siap Kirim`;
+  shareCodesBadge.textContent = `${filtered.length} Kode`;
+  txtClassSharePreview.value = buildWhatsAppClassMessage(activeShareData.className, activeShareData.codes, onlyUnused);
+}
+
+function closeClassShareModal() {
+  classShareModal.classList.add("hidden");
+}
+
+function sendWhatsAppClass() {
+  const text = txtClassSharePreview.value.trim();
+  if (!text) {
+    showToast("Teks pesan WhatsApp kosong", "error");
+    return;
+  }
+  const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+  window.open(url, "_blank");
+}
+
+function copyWhatsAppClassText() {
+  const text = txtClassSharePreview.value.trim();
+  if (!text) {
+    showToast("Teks pesan WhatsApp kosong", "error");
+    return;
+  }
+  navigator.clipboard.writeText(text).then(() => {
+    showToast("📋 Seluruh daftar kode kelas disalin ke clipboard!", "success");
+  });
+}
+
+function openClassPickerModal() {
+  classListContainer.innerHTML = "";
+
+  if (allItems.length === 0) {
+    showToast("Belum ada data kode di server", "error");
+    return;
+  }
+
+  // 1. Opsi Utama: Seluruh Kode Siap Pakai
+  const availableCodes = allItems.filter(x => (x.status || "AKTIF").toUpperCase() !== "NONAKTIF" && (!x.deviceId || x.deviceId.trim() === ""));
+  
+  const allAvailableItem = document.createElement("div");
+  allAvailableItem.className = "class-picker-item";
+  allAvailableItem.innerHTML = `
+    <div class="class-picker-info">
+      <i class="bi bi-collection-fill" style="color: #38bdf8;"></i>
+      <div>
+        <div class="class-picker-name">Semua Kode Siap Pakai</div>
+        <div class="class-picker-meta">Seluruh kode yang belum aktif di HP mana pun</div>
+      </div>
+    </div>
+    <span class="class-picker-badge green">${availableCodes.length} Siap</span>
+  `;
+  allAvailableItem.onclick = () => {
+    closeClassSelectModal();
+    openClassShareModal("Semua Kode Siap Pakai", availableCodes);
+  };
+  classListContainer.appendChild(allAvailableItem);
+
+  // 2. Kelompokkan berdasarkan Nama Kelas / Catatan
+  const classGroups = {};
+  allItems.forEach(item => {
+    let rawName = (item.name || "").trim();
+    let groupName = "Tanpa Nama Kelas";
+    if (rawName && rawName !== "-") {
+      // Bersihkan akhiran nomor seperti "#1", "- 1", "No 1", dsb.
+      const cleaned = rawName.replace(/[\s\-_#]+(\d+|siswa\s*\d+|no\s*\d+)$/i, "").trim();
+      groupName = cleaned || rawName;
+    }
+    if (!classGroups[groupName]) {
+      classGroups[groupName] = [];
+    }
+    classGroups[groupName].push(item);
+  });
+
+  const groupKeys = Object.keys(classGroups);
+  groupKeys.forEach(grp => {
+    const list = classGroups[grp];
+    const unassigned = list.filter(x => !x.deviceId || x.deviceId.trim() === "").length;
+    
+    const itemEl = document.createElement("div");
+    itemEl.className = "class-picker-item";
+    itemEl.innerHTML = `
+      <div class="class-picker-info">
+        <i class="bi bi-people-fill"></i>
+        <div>
+          <div class="class-picker-name">${escapeHtml(grp)}</div>
+          <div class="class-picker-meta">Total ${list.length} Siswa (${unassigned} belum terpakai)</div>
+        </div>
+      </div>
+      <span class="class-picker-badge">${list.length} Kode</span>
+    `;
+    itemEl.onclick = () => {
+      closeClassSelectModal();
+      openClassShareModal(grp, list);
+    };
+    classListContainer.appendChild(itemEl);
+  });
+
+  classSelectModal.classList.remove("hidden");
+}
+
+function closeClassSelectModal() {
+  classSelectModal.classList.add("hidden");
 }
 
 // Notice Helpers

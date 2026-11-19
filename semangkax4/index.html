@@ -156,6 +156,12 @@
           <button class="pill" data-filter="used">Terpakai (<span id="countUsed">0</span>)</button>
           <button class="pill" data-filter="disabled">Nonaktif (<span id="countDisabled">0</span>)</button>
         </div>
+
+        <div class="keys-action-toolbar">
+          <button type="button" id="btnOpenClassPicker" class="btn-secondary btn-sm" onclick="openClassPickerModal()">
+            <i class="bi bi-whatsapp text-green"></i> <span>Kirim WA 1 Kelas</span>
+          </button>
+        </div>
       </div>
 
       <!-- List Container -->
@@ -208,18 +214,24 @@
         </div>
 
         <div class="form-group">
-          <label for="inputBatchCount">Jumlah Kode yang Dibuat</label>
-          <input type="number" id="inputBatchCount" min="1" max="50" value="5">
+          <label for="inputBatchCount">Jumlah Siswa (Jumlah Kode)</label>
+          <input type="number" id="inputBatchCount" min="1" max="50" value="30">
           <small class="helper-text">Maksimal 50 kode sekaligus per generasi.</small>
         </div>
 
         <div class="form-group">
-          <label for="inputBatchNote">Catatan / Kelas (Opsional)</label>
-          <input type="text" id="inputBatchNote" placeholder="Contoh: Kelas 12 IPA 2">
+          <label for="inputBatchNote">Nama Kelas / Rombel</label>
+          <input type="text" id="inputBatchNote" placeholder="Contoh: Kelas 12 IPA 2" required>
+          <small class="helper-text">Nama kelas akan dicantumkan di format pesan WhatsApp.</small>
         </div>
 
-        <button type="submit" id="btnSubmitBatch" class="btn-primary w-full">
-          <i class="bi bi-lightning-charge-fill"></i> <span>Generate Sekarang</span>
+        <div class="batch-share-hint">
+          <i class="bi bi-whatsapp"></i>
+          <span>Setelah selesai dibuat, pesan WhatsApp untuk 1 kelas akan langsung otomatis terbuka dan siap dibagikan!</span>
+        </div>
+
+        <button type="submit" id="btnSubmitBatch" class="btn-primary btn-wa-brand w-full">
+          <i class="bi bi-whatsapp"></i> <span>Generate & Kirim WA 1 Kelas</span>
         </button>
       </form>
     </section>
@@ -297,6 +309,70 @@
       <span class="nav-label">Pengaturan</span>
     </button>
   </nav>
+
+  <!-- Class WhatsApp Share Modal -->
+  <div id="classShareModal" class="modal-backdrop hidden">
+    <div class="modal-box modal-box-lg">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="bi bi-whatsapp text-green modal-icon"></i>
+          <div>
+            <h3>Bagikan Kode 1 Kelas ke WA</h3>
+            <span id="classShareSubtitle" class="modal-sub">30 Kode Aktivasi Siap Kirim</span>
+          </div>
+        </div>
+        <button id="btnCloseClassShare" class="btn-close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="share-options-bar">
+          <label class="checkbox-label">
+            <input type="checkbox" id="chkOnlyAvailable" checked>
+            <span>Hanya sertakan kode yang belum terpakai</span>
+          </label>
+          <span id="shareCodesBadge" class="badge-sub">0 Kode</span>
+        </div>
+
+        <div class="share-textarea-wrap">
+          <div class="preview-header">
+            <label for="txtClassSharePreview" class="preview-label">
+              <span>Pratinjau Pesan WhatsApp (Bisa diedit manual):</span>
+            </label>
+            <span class="preview-tag"><i class="bi bi-check2"></i> Siap Kirim</span>
+          </div>
+          <textarea id="txtClassSharePreview" rows="12" class="share-textarea" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-row">
+        <button id="btnSendWaClass" class="btn-primary btn-wa-action">
+          <i class="bi bi-whatsapp"></i> Buka WhatsApp & Kirim
+        </button>
+        <button id="btnCopyWaClass" class="btn-secondary">
+          <i class="bi bi-clipboard-check"></i> Salin Semua Teks
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Class Select Modal -->
+  <div id="classSelectModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <i class="bi bi-mortarboard-fill text-primary modal-icon"></i>
+          <div>
+            <h3>Pilih Kelas untuk Dibagikan</h3>
+            <span class="modal-sub">Pilih grup kelas yang ingin dikirimkan kodenya</span>
+          </div>
+        </div>
+        <button id="btnCloseClassSelect" class="btn-close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div class="modal-body">
+        <div id="classListContainer" class="class-picker-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Script Modal -->
   <div id="scriptModal" class="modal-backdrop hidden">
