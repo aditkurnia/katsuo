@@ -59,6 +59,16 @@ dialog::backdrop{background:#000a}
 #list button{text-align:left;border-radius:8px;padding:10px 12px;font-weight:700}
 #list button:hover,#list button:focus-visible{background:var(--red);color:#fff}
 #dlgAll .rows{max-height:72dvh;overflow:auto}
+.top,.sub{display:contents}
+.lb{display:none}
+#mlb{list-style:none;padding:0}
+#mlb li{display:grid;grid-template-columns:16px 1fr auto;gap:6px;align-items:center;padding:0 6px;border-radius:5px;font-weight:700;font-size:12px;line-height:21px;color:#fff}
+#mlb .rk{color:#CFCFCF;font-variant-numeric:tabular-nums}
+#mlb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mlb b{display:inline-block;font:900 12px/21px var(--f);color:inherit;font-variant-numeric:tabular-nums;transform-origin:100% 50%}
+#mlb li.me{background:var(--red)}
+#mlb li.me .rk{color:#fff}
+.btn.line span{max-width:none}
 .actions{display:flex;gap:10px}
 .btn.line{flex:1;border-color:var(--ink);color:var(--ink)}
 .btn.line:hover{background:var(--red);border-color:var(--red);color:#fff}
@@ -83,8 +93,13 @@ dialog::backdrop{background:#000a}
   #rows{border-bottom:0}
   .only-m{display:block}
   .play{padding:12px;gap:12px}
-  .stats{grid-template-columns:1fr 1fr;padding:14px 16px}
-  .stats .main{grid-column:1/-1}
+  .stats{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 16px}
+  .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+  .lb{display:block;min-width:0}
+  .sub{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  #tot[data-l=m]{font-size:30px}
+  #tot[data-l=l]{font-size:24px}
+  .actions .btn{padding:9px 6px;font-size:13px;gap:6px;white-space:nowrap}
   .field{min-height:0;padding:36px 12px 20px;--ph:min(88%,50dvh)}
   .bar h1{font-size:16px}
 }
@@ -111,9 +126,14 @@ dialog::backdrop{background:#000a}
 
   <main class="play">
     <section class="stats">
-      <div class="main"><small id="plabel"></small><b id="tot">0</b></div>
-      <div><small>Peringkat</small><span class="sv" id="rank">-</span></div>
-      <div><small>Tapmu</small><span class="sv" id="mine">0</span></div>
+      <div class="top">
+        <div class="main"><small id="plabel"></small><b id="tot">0</b></div>
+        <ol class="lb" id="mlb" aria-label="Tiga besar provinsi"></ol>
+      </div>
+      <div class="sub">
+        <div><small>Peringkat</small><span class="sv" id="rank">-</span></div>
+        <div><small>Tapmu</small><span class="sv" id="mine">0</span></div>
+      </div>
     </section>
     <div class="actions">
       <button class="btn line" id="achBtn" type="button"><i class="bi bi-award-fill"></i>Pencapaian <span id="achCount"></span></button>
@@ -167,6 +187,7 @@ const A_CLIPS = 14;
 (() => {
   const A = window.ASSETS, M = A.meta, FPS = 15, LIFE = M.n / FPS, FADE = 0.8, IMPACT = 1.15;
   const CLIPS = Array.from({ length: A_CLIPS }, (_, i) => 'assets/sfx/c' + String(i + 1).padStart(2, '0') + '.mp3');
+  const MUSIC = 'assets/music.mp3', MUSIC_VOL = 0.5, MUSIC_DUCK = 0.2; // backsound pelan, menunduk saat klip suara
   const $ = s => document.querySelector(s), fmt = n => n.toLocaleString('id-ID');
   // Daftar pencapaian (ubah nama atau angka di sini). Dihitung dari jumlah tapmu.
   const ACH = [
@@ -204,6 +225,11 @@ const A_CLIPS = 14;
     return { ul, m };
   });
   const mini = mk(); $('#mini').appendChild(mini.li);
+  const mrows = [0, 1, 2].map(() => { const e = mk(); $('#mlb').appendChild(e.li); return e; });
+  function setTot(v) {
+    const t = fmt(v), el = $('#tot');
+    el.textContent = t; el.dataset.l = t.length > 9 ? 'l' : t.length > 6 ? 'm' : '';
+  }
   let order = '', curRank = 0; const shown = {};
   function render() {
     dirty = false;
@@ -232,19 +258,29 @@ const A_CLIPS = 14;
       mini.rk.textContent = rank; mini.nm.textContent = prov; mini.b.textContent = fmt(mine$());
       mini.li.className = 'me'; mini.li.style.setProperty('--w', (mine$() / max * 100).toFixed(1) + '%');
     }
-    $('#rank').textContent = prov ? '#' + rank + ' dari ' + PROV.length : '-';
+    const top = rows.slice(0, 3).map((r, i) => ({ p: r.p, s: r.s, k: i + 1 }));
+    if (prov && rank > 3) top[2] = { p: prov, s: mine$(), k: rank };
+    top.forEach((t, i) => {
+      const e = mrows[i], up = e.p === t.p && t.s > e.s;
+      e.p = t.p; e.s = t.s; e.rk.textContent = t.k; e.nm.textContent = t.p; e.b.textContent = fmt(t.s);
+      e.li.classList.toggle('me', t.p === prov);
+      if (up) pop(e.b);
+    });
+    $('#rank').textContent = prov ? '#' + rank + '/' + PROV.length : '-';
     $('#plabel').textContent = prov ? 'Skor ' + prov : 'Pilih provinsi untuk mulai';
     $('#pname').textContent = prov || 'Pilih provinsi';
     $('#mico').className = 'bi ' + (muted ? 'bi-volume-mute-fill' : 'bi-volume-up-fill');
     $('#mbtn').setAttribute('aria-pressed', String(!muted));
-    $('#tot').textContent = fmt(prov ? mine$() : 0); $('#mine').textContent = fmt(mine);
+    setTot(prov ? mine$() : 0); $('#mine').textContent = fmt(mine);
     curRank = rank; achCount();
   }
   const achCount = () => { $('#achCount').textContent = ACH.filter(a => mine >= a.n).length + '/' + ACH.length; };
   function tapUI() {
     const v = mine$(), c = crossed(shown[prov] ?? v, v); shown[prov] = v;
     if (c) toast('bi-geo-alt-fill', prov + ' tembus ' + fmt(c.n) + ' tomat!', 'Skor provinsimu terus naik');
-    $('#tot').textContent = fmt(v); $('#mine').textContent = fmt(mine);
+    setTot(v); $('#mine').textContent = fmt(mine);
+    const me = mrows.find(e => e.p === prov);
+    if (me) { me.s = v; me.b.textContent = fmt(v); pop(me.b); }
     pop($('#tot')); pop($('#mine'));
     lists.forEach(({ m }) => { const e = m[prov]; e.b.textContent = fmt(v); pop(e.b); });
     mini.b.textContent = fmt(v); pop(mini.b);
@@ -307,6 +343,31 @@ const A_CLIPS = 14;
     playing++; s.onended = () => playing--;
     s.start(ac.currentTime + IMPACT);
   }
+  /* backsound: loop, pelan, mati saat keluar dari browser */
+  let mAudio, mGain, mStarted = false;
+  function initMusic() {
+    if (mAudio || !ac) return;
+    mAudio = new Audio(MUSIC); mAudio.loop = true; mAudio.preload = 'auto';
+    try {
+      const src = ac.createMediaElementSource(mAudio);
+      mGain = ac.createGain(); mGain.gain.value = MUSIC_VOL;
+      src.connect(mGain); mGain.connect(ac.destination);
+    } catch (e) { mAudio.volume = MUSIC_VOL; }
+  }
+  function musicOn() {
+    if (muted || document.hidden) return;
+    initAudio(); if (!ac) return;
+    initMusic(); mStarted = true;
+    mAudio.play().catch(() => {});
+  }
+  function duck(on) { if (mGain) mGain.gain.setTargetAtTime(on ? MUSIC_DUCK : MUSIC_VOL, ac.currentTime, 0.15); }
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, musicOn, { once: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (mAudio) mAudio.pause(); if (ac) ac.suspend(); }
+    else if (ac) { ac.resume(); if (!muted && mStarted) mAudio.play().catch(() => {}); }
+  });
+  addEventListener('pagehide', () => { if (mAudio) mAudio.pause(); });
+
   async function playClip() {
     let i; do { i = Math.random() * CLIPS.length | 0; } while (i === lastClip && CLIPS.length > 1);
     lastClip = i;
@@ -314,17 +375,18 @@ const A_CLIPS = 14;
     if (muted || clipSrc) return;
     const s = ac.createBufferSource(), g = ac.createGain();
     s.buffer = clipBuf[i]; g.gain.value = 0.9; s.connect(g); g.connect(ac.destination);
-    clipSrc = s; s.onended = () => { clipSrc = null; }; s.start();
+    clipSrc = s; s.onended = () => { clipSrc = null; duck(false); }; duck(true); s.start();
   }
   (function schedule() {
     setTimeout(() => {
-      if (!muted && ac && !clipSrc && performance.now() - lastTap < 15000) playClip().catch(() => {});
+      if (!muted && !document.hidden && ac && !clipSrc && performance.now() - lastTap < 15000) playClip().catch(() => {});
       schedule();
     }, 6000 + Math.random() * 9000);
   })();
   $('#mbtn').addEventListener('click', () => {
     muted = !muted; store.set('mute', muted ? '1' : '0'); initAudio();
     if (muted && clipSrc) { try { clipSrc.stop(); } catch (e) {} }
+    if (muted) { if (mAudio) mAudio.pause(); } else musicOn();
     dirty = true; render();
   });
 
@@ -343,6 +405,7 @@ const A_CLIPS = 14;
     live.push({ x, y, t: performance.now(), k: 0.9 + Math.random() * 0.25 });
   }
   function frame(now) {
+    if (!sprite.complete || !sprite.naturalWidth) { requestAnimationFrame(frame); return; }
     ctx.setTransform(D, 0, 0, D, 0, 0); ctx.clearRect(0, 0, W, H);
     while (live.length && now - live[0].t >= LIFE * 1000) live.shift();
     for (const o of live) {
