@@ -70,6 +70,10 @@ dialog::backdrop{background:#000a}
 #mlb li.me .rk{color:#fff}
 .btn.line span{max-width:none}
 .actions{display:flex;gap:10px}
+html.lock,html.lock body{overflow:hidden}
+dialog{overscroll-behavior:contain}
+dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:contain}
+.ach,#list,#dlgAll .rows{overscroll-behavior:contain}
 .btn.line{flex:1;border-color:var(--ink);color:var(--ink)}
 .btn.line:hover{background:var(--red);border-color:var(--red);color:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;background:var(--ink);color:#fff;border:3px solid var(--red);border-radius:12px;padding:12px 18px;max-width:92vw}
@@ -357,11 +361,16 @@ const A_CLIPS = 14;
   function musicOn() {
     if (muted || document.hidden) return;
     initAudio(); if (!ac) return;
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
     initMusic(); mStarted = true;
-    mAudio.play().catch(() => {});
+    mAudio.play().then(unlockOff).catch(() => {});
   }
+  // Browser hanya mengizinkan suara setelah sentuhan selesai (pointerup/click), bukan saat pointerdown,
+  // jadi dicoba di tiap sentuhan sampai musik benar-benar berjalan (termasuk setelah refresh).
+  const UNLOCK = ['pointerup', 'touchend', 'click', 'keydown'], unlock = () => musicOn();
+  function unlockOff() { UNLOCK.forEach(ev => removeEventListener(ev, unlock, true)); }
+  UNLOCK.forEach(ev => addEventListener(ev, unlock, true));
   function duck(on) { if (mGain) mGain.gain.setTargetAtTime(on ? MUSIC_DUCK : MUSIC_VOL, ac.currentTime, 0.15); }
-  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, musicOn, { once: true }));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (mAudio) mAudio.pause(); if (ac) ac.suspend(); }
     else if (ac) { ac.resume(); if (!muted && mStarted) mAudio.play().catch(() => {}); }
@@ -427,6 +436,9 @@ const A_CLIPS = 14;
     el.animate([{ transform: 'translate(-50%,24px)', opacity: 0 }, { transform: 'translate(-50%,0)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
     clearTimeout(tt); tt = setTimeout(() => { el.hidden = true; }, 3800);
   }
+  // Kunci scroll halaman saat modal terbuka
+  const syncLock = () => document.documentElement.classList.toggle('lock', !!document.querySelector('dialog[open]'));
+  document.querySelectorAll('dialog').forEach(d => new MutationObserver(syncLock).observe(d, { attributes: true, attributeFilter: ['open'] }));
   document.querySelectorAll('dialog.closable').forEach(d => d.addEventListener('click', e => {
     if (e.target === d || e.target.closest('[data-close]')) d.close();
   }));
@@ -442,7 +454,7 @@ const A_CLIPS = 14;
     text: `Aku sudah melempar ${fmt(mine)} tomat untuk ${prov || 'Indonesia'}` +
       (prov && curRank ? ` (peringkat #${curRank} dari ${PROV.length} provinsi)` : '') + '! Yuk ikut main dan naikkan skor provinsimu.'
   });
-  $('#shareBtn').addEventListener('click', () => {
+  function openShare() {
     const { url, text } = shareInfo(), e = encodeURIComponent;
     $('#shText').textContent = text + ' ' + url;
     $('#shWa').href = 'https://wa.me/?text=' + e(text + ' ' + url);
@@ -451,7 +463,7 @@ const A_CLIPS = 14;
     $('#shTg').href = 'https://t.me/share/url?url=' + e(url) + '&text=' + e(text);
     $('#nativeShare').hidden = !navigator.share;
     $('#dlgShare').showModal();
-  });
+  }
   $('#shCopy').addEventListener('click', async () => {
     const { url, text } = shareInfo(), t = text + ' ' + url;
     try { await navigator.clipboard.writeText(t); } catch (e) {
@@ -489,13 +501,27 @@ const A_CLIPS = 14;
     a.href = URL.createObjectURL(b); a.download = 'lempar-tomat.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
-  $('#nativeShare').addEventListener('click', async () => {
-    const { url, text } = shareInfo(), data = { title: 'LemToWok', text, url };
+  // Kartu gambar disiapkan lebih dulu supaya tombol Bagikan langsung membuka menu kirim (gambar + teks + tautan)
+  let card = null, ct;
+  const cardKey = () => mine + '|' + prov + '|' + curRank;
+  async function prepCard() {
+    const k = cardKey();
+    if (card && card.k === k) return card.file;
+    const file = new File([await makeCard()], 'lemtowok.png', { type: 'image/png' });
+    card = { k, file }; return file;
+  }
+  async function shareNative() {
+    const { url, text } = shareInfo(), data = { title: 'LemToWok', text: text + '\n' + url };
     try {
-      const f = new File([await makeCard()], 'lempar-tomat.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) data.files = [f];
+      const file = card && card.k === cardKey() ? card.file : await prepCard();
+      if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
     } catch (e) {}
-    try { await navigator.share(data); } catch (e) {}
+    try { await navigator.share(data); return true; } catch (e) { return !!e && e.name === 'AbortError'; }
+  }
+  $('#nativeShare').addEventListener('click', shareNative);
+  $('#shareBtn').addEventListener('click', async () => {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches && await shareNative()) return;
+    openShare();
   });
 
   /* ---------- input: hanya foto ---------- */
@@ -503,6 +529,7 @@ const A_CLIPS = 14;
     if (!prov) { openPicker(); return; }
     initAudio(); throwAt(x, y); splat();
     mine++; pending++; lastTap = performance.now(); tapUI();
+    clearTimeout(ct); ct = setTimeout(() => prepCard().catch(() => {}), 1200);
     const a = ACH.find(x => x.n === mine);
     if (a) { toast('bi-trophy-fill', 'Pencapaian terbuka!', a.t + ' (' + fmt(a.n) + ' tomat)'); achCount(); }
     $('#hint').classList.add('off');
@@ -518,6 +545,7 @@ const A_CLIPS = 14;
   });
 
   render(); sync();
+  setTimeout(() => prepCard().catch(() => {}), 2500);
   if (!prov) openPicker();
 })();
 </script>
