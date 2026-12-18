@@ -415,7 +415,15 @@ const A_CLIPS = 14;
   const live = [];
   function throwAt(x, y) {
     if (live.length > 80) live.shift();
-    live.push({ x, y, t: performance.now(), k: 0.9 + Math.random() * 0.25 });
+    // Arah datang tomat diacak. Lintasan diputar tepat di titik tumbukan, jadi mendarat selalu pas di titik tap.
+    // Dari beberapa arah acak dipilih yang paling lega di dalam panel supaya terbangnya terlihat.
+    let a = 0, best = -1;
+    for (let i = 0; i < 5; i++) {
+      const t = Math.random() * Math.PI * 2, dx = Math.sin(t), dy = -Math.cos(t);
+      const run = Math.min(dx > 0 ? (W - x) / dx : dx < 0 ? -x / dx : 1e9, dy > 0 ? (H - y) / dy : dy < 0 ? -y / dy : 1e9);
+      if (run > best) { best = run; a = t; }
+    }
+    live.push({ x, y, a, t: performance.now(), k: 0.9 + Math.random() * 0.25 });
   }
   function frame(now) {
     if (!sprite.complete || !sprite.naturalWidth) { requestAnimationFrame(frame); return; }
@@ -424,7 +432,9 @@ const A_CLIPS = 14;
     for (const o of live) {
       const age = (now - o.t) / 1000, f = Math.min(M.n - 1, (age * FPS) | 0), s = base * o.k;
       ctx.globalAlpha = age > LIFE - FADE ? Math.max(0, (LIFE - age) / FADE) : 1; // memudar sebelum hilang
-      ctx.drawImage(sprite, (f % M.cols) * M.w, ((f / M.cols) | 0) * M.h, M.w, M.h, o.x - M.cx * s, o.y - M.cy * s, M.w * s, M.h * s);
+      ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a); // pivot = titik tumbukan
+      ctx.drawImage(sprite, (f % M.cols) * M.w, ((f / M.cols) | 0) * M.h, M.w, M.h, -M.cx * s, -M.cy * s, M.w * s, M.h * s);
+      ctx.restore();
     }
     requestAnimationFrame(frame);
   }
