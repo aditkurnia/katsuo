@@ -71,6 +71,10 @@ dialog::backdrop{background:#000a}
 .btn.line span{max-width:none}
 .actions{display:flex;gap:10px}
 html.lock,html.lock body{overflow:hidden}
+.btn.line:active{background:var(--red);border-color:var(--red);color:#fff}
+.btn.busy{background:var(--ink);border-color:var(--ink);color:#fff;cursor:progress}
+.spin{display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 dialog{overscroll-behavior:contain}
 dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:contain}
 .ach,#list,#dlgAll .rows{overscroll-behavior:contain}
@@ -510,18 +514,27 @@ const A_CLIPS = 14;
     const file = new File([await makeCard()], 'lemtowok.png', { type: 'image/png' });
     card = { k, file }; return file;
   }
-  async function shareNative() {
+  async function shareNative(onSent) {
     const { url, text } = shareInfo(), data = { title: 'LemToWok', text: text + '\n' + url };
     try {
       const file = card && card.k === cardKey() ? card.file : await prepCard();
       if (navigator.canShare && navigator.canShare({ files: [file] })) data.files = [file];
     } catch (e) {}
-    try { await navigator.share(data); return true; } catch (e) { return !!e && e.name === 'AbortError'; }
+    try { if (onSent) onSent(); await navigator.share(data); return true; } catch (e) { return !!e && e.name === 'AbortError'; }
   }
-  $('#nativeShare').addEventListener('click', shareNative);
-  $('#shareBtn').addEventListener('click', async () => {
-    if (navigator.share && matchMedia('(pointer:coarse)').matches && await shareNative()) return;
-    openShare();
+  $('#nativeShare').addEventListener('click', () => shareNative());
+  const sb = $('#shareBtn'), sbHtml = sb.innerHTML;
+  const sbBusy = on => {
+    sb.disabled = on; sb.classList.toggle('busy', on);
+    sb.innerHTML = on ? '<i class="bi bi-arrow-repeat spin"></i>Membuka…' : sbHtml;
+  };
+  sb.addEventListener('click', async () => {
+    if (sb.disabled) return;
+    sbBusy(true); // langsung tampil loading supaya jelas tombolnya sudah ditekan
+    try {
+      if (navigator.share && matchMedia('(pointer:coarse)').matches && await shareNative(() => setTimeout(() => sbBusy(false), 1200))) return;
+      openShare();
+    } finally { sbBusy(false); }
   });
 
   /* ---------- input: hanya foto ---------- */
