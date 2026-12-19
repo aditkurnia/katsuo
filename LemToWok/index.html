@@ -11,6 +11,7 @@
 :root{--red:#E3261B;--ink:#000;--paper:#fff;--g1:#F0F0F0;--g2:#E2E2E2;--g3:#595959;--f:Archivo,"Helvetica Neue",Arial,system-ui,sans-serif}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
+html{scrollbar-gutter:stable}
 html,body{background:var(--paper);color:var(--ink);font:500 16px/1.4 var(--f)}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 :focus-visible{outline:3px solid var(--red);outline-offset:3px}
@@ -48,6 +49,24 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .hint{display:flex;gap:8px;align-items:center;color:var(--g3);font-weight:700;font-size:14px;transition:opacity .4s}
 .hint.off{opacity:0}
 .foot{text-align:center;color:var(--g3);font-size:13px;font-weight:700}
+.board-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;border-bottom:3px solid var(--ink);position:sticky;top:0;background:#fff;z-index:2}
+.board-tabs{display:flex;gap:6px}
+.tab-btn{padding:6px 10px;border-radius:8px;font-weight:800;font-size:13px;border:2px solid var(--ink);display:inline-flex;align-items:center;gap:5px}
+.tab-btn.on{background:var(--ink);color:#fff}
+.side-hide{padding:6px 8px;border-radius:8px;border:2px solid var(--g2);font-size:14px}
+.side-hide:hover{border-color:var(--ink)}
+@media(min-width:901px){.app{transition:grid-template-columns .25s ease}.app.no-side{grid-template-columns:50px minmax(0,1fr)}.app.no-side .board{overflow:hidden}.app.no-side .board-head{justify-content:center;padding:10px 6px}.app.no-side .board-tabs,.app.no-side #rows,.app.no-side #chatPane{display:none!important}}
+.chat-pane{display:flex;flex-direction:column;height:calc(100% - 54px);animation:chatIn .28s cubic-bezier(.22,1,.36,1)}
+.chat-list{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-height:180px}
+.chat-msg{background:var(--g1);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.35;word-break:break-word;animation:chatIn .25s cubic-bezier(.22,1,.36,1)}
+@keyframes chatIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.chat-msg b{color:var(--red);font-weight:800}
+.chat-msg small{color:var(--g3);font-size:11px;margin-left:4px}
+.chat-form{display:grid;grid-template-columns:92px 1fr auto;gap:6px;padding:10px 12px;border-top:2px solid var(--g2);background:#fff}
+.chat-form input{min-width:0;padding:7px 9px;border:2px solid var(--ink);border-radius:8px;font:inherit;font-size:13px}
+.chat-form button{background:var(--red);color:#fff;border-radius:8px;padding:0 12px;font-weight:800;font-size:13px}
+.chat-fab{display:none;position:fixed;right:16px;bottom:16px;z-index:15;width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;border:3px solid var(--ink);box-shadow:0 4px 12px #0004;align-items:center;justify-content:center;font-size:22px}
+@media(max-width:900px){.board-head,.side-hide,.show-side,.chat-pane{display:none!important}.chat-fab{display:flex}}
 .ticker{background:var(--red);color:#fff;overflow:hidden;white-space:nowrap;font-weight:700;font-size:12px;line-height:24px;border-bottom:2px solid var(--ink)}
 .ticker-track{display:inline-flex;gap:80px;padding-left:100%;animation:ticker 25s linear infinite}
 .ticker:hover .ticker-track{animation-play-state:paused}
@@ -57,6 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .stats b{max-width:100%;white-space:nowrap}
 #st{position:absolute;bottom:8px;right:12px;font-size:12px;font-weight:700;color:var(--red)}
 dialog{margin:auto;width:min(92vw,440px);max-height:86dvh;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:0;overflow:hidden}
+dialog[open]{animation:chatIn .28s cubic-bezier(.22,1,.36,1)}
 dialog::backdrop{background:#000a}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;border-bottom:3px solid var(--ink)}
 .dh h2{font:900 20px/1.1 var(--f)}
@@ -127,15 +147,29 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
   <h1>LemToWok</h1>
   <div class="tools">
     <button class="btn" id="pbtn" type="button"><i class="bi bi-geo-alt-fill"></i><span id="pname"></span></button>
-    <button class="btn" id="mbtn" type="button" aria-label="Suara" aria-pressed="true"><i class="bi bi-volume-up-fill" id="mico"></i></button>
+    <button class="btn" id="mbtn" type="button" aria-label="Pengaturan"><i class="bi bi-gear-fill"></i></button>
   </div>
 </header>
 <div class="ticker"><div class="ticker-track" id="ticker">Memuat kurs USD/IDR… &nbsp;•&nbsp; <i class="bi bi-facebook"></i> KatSuo &nbsp;•&nbsp; <i class="bi bi-instagram"></i> @suokatsu</div></div>
 
 <div class="app">
   <aside class="board">
-    <h2><i class="bi bi-trophy-fill"></i>Peringkat provinsi</h2>
+    <div class="board-head">
+      <div class="board-tabs">
+        <button type="button" class="tab-btn on" id="tabRank"><i class="bi bi-trophy-fill"></i>Peringkat</button>
+        <button type="button" class="tab-btn" id="tabChat"><i class="bi bi-chat-dots-fill"></i>Chat WNI</button>
+      </div>
+      <button type="button" class="side-hide" id="hideSide" aria-label="Sembunyikan sidebar" title="Sembunyikan"><i class="bi bi-chevron-left"></i></button>
+    </div>
     <ol class="rows" id="rows"></ol>
+    <div class="chat-pane" id="chatPane" hidden>
+      <div class="chat-list" id="chatList"></div>
+      <form class="chat-form" id="chatForm">
+        <input id="cName" type="text" maxlength="24" placeholder="Nama" aria-label="Nama">
+        <input id="cMsg" type="text" maxlength="200" placeholder="Tulis pesan..." aria-label="Pesan" required>
+        <button type="submit" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+      </form>
+    </div>
     <div class="only-m">
       <ol class="rows" id="mini" hidden></ol>
       <button class="btn dark" id="allBtn" type="button"><i class="bi bi-list-ol"></i>Lihat semua provinsi</button>
@@ -166,6 +200,16 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
     <footer class="foot">Pemain online: <span id="online">1</span></footer>
   </main>
 </div>
+<button type="button" class="chat-fab" id="chatFab" aria-label="Buka Chat WNI"><i class="bi bi-chat-dots-fill"></i></button>
+<dialog id="dlgChat" class="closable">
+  <div class="dh"><h2>Chat WNI</h2><button type="button" data-close aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div>
+  <div class="chat-list" id="chatListM" style="max-height:52dvh"></div>
+  <form class="chat-form" id="chatFormM">
+    <input id="cNameM" type="text" maxlength="24" placeholder="Nama" aria-label="Nama">
+    <input id="cMsgM" type="text" maxlength="200" placeholder="Tulis pesan..." aria-label="Pesan" required>
+    <button type="submit" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
+  </form>
+</dialog>
 
 <dialog id="dlg">
   <div class="dh"><h2>Kamu dari provinsi mana?</h2></div>
@@ -192,6 +236,13 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
     <a class="sb" id="shTg" target="_blank" rel="noopener"><i class="bi bi-telegram"></i>Telegram</a>
     <button class="sb" id="shCopy" type="button"><i class="bi bi-link-45deg"></i><span>Salin teks dan tautan</span></button>
     <button class="sb" id="shImg" type="button"><i class="bi bi-image"></i>Simpan gambar skor</button>
+  </div>
+</dialog>
+<dialog id="dlgSet" class="closable">
+  <div class="dh"><h2>Pengaturan Suara</h2><button type="button" data-close aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div>
+  <div class="db" style="display:grid;gap:14px">
+    <label style="display:grid;gap:6px;font-weight:700">Musik Latar <input id="volMusic" type="range" min="0" max="100" value="50" style="accent-color:var(--red)"></label>
+    <label style="display:grid;gap:6px;font-weight:700">Efek Suara (SFX) <input id="volSfx" type="range" min="0" max="100" value="80" style="accent-color:var(--red)"></label>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -223,7 +274,7 @@ const A_CLIPS = 14;
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   const cid = store.get('cid') || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cid', v); return v; })();
-  let prov = store.get('prov'), mine = +store.get('mine') || 0, pending = +store.get('pend') || 0, muted = store.get('mute') === '1';
+  let prov = store.get('prov'), mine = +store.get('mine') || 0, pending = +store.get('pend') || 0, muted = store.get('mute') === '1', musicVol = store.get('volM') !== null ? +store.get('volM') : 0.5, sfxVol = store.get('volS') !== null ? +store.get('volS') : 0.8;
   if (!PROV.includes(prov)) prov = null;
   const scores = {}; PROV.forEach(p => scores[p] = 0);
   let inflight = false, dirty = true, lastTap = 0;
@@ -316,8 +367,7 @@ const A_CLIPS = 14;
     $('#rank').textContent = prov ? '#' + rank + '/' + PROV.length : '-';
     $('#plabel').textContent = prov ? 'Skor ' + prov : 'Pilih provinsi untuk mulai';
     $('#pname').textContent = prov || 'Pilih provinsi';
-    $('#mico').className = 'bi ' + (muted ? 'bi-volume-mute-fill' : 'bi-volume-up-fill');
-    $('#mbtn').setAttribute('aria-pressed', String(!muted));
+    $('#allBtn').textContent;
     setTot(prov ? mine$() : 0); $('#mine').textContent = fmt(mine);
     curRank = rank; achCount();
   }
@@ -349,10 +399,62 @@ const A_CLIPS = 14;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
-      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => scores[x.n] = x.s); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); dirty = true; $('#st').textContent = ''; })
+      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => scores[x.n] = x.s); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); dirty = true; $('#st').textContent = ''; })
       .catch(() => { inflight = false; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let lastChatKey = '';
+  function renderChats(list) {
+    const key = list.map(x => x.id).join(',');
+    if (key === lastChatKey) return;
+    lastChatKey = key;
+    const html = list.length ? list.map((x, i) => `<div class="chat-msg" style="animation-delay:${i * 5}ms"><b>${esc(x.name)}</b>${x.prov ? `<small>(${esc(x.prov)})</small>` : ''}<div>${esc(x.msg)}</div></div>`).join('') : '<div style="color:var(--g3);font-size:13px;text-align:center;padding:16px">Belum ada pesan.</div>';
+    ['#chatList', '#chatListM'].forEach(sel => {
+      const el = $(sel);
+      if (!el) return;
+      el.innerHTML = html;
+      el.scrollTop = el.scrollHeight;
+    });
+  }
+  function lockName(name) {
+    ['#cName', '#cNameM'].forEach(s => {
+      const el = $(s);
+      if (!el) return;
+      el.value = name; el.readOnly = true; el.style.background = 'var(--g1)';
+    });
+  }
+  function bindChat(formSel, nameSel, msgSel) {
+    const saved = store.get('cname') || '';
+    if (saved) lockName(saved);
+    $(formSel).addEventListener('submit', e => {
+      e.preventDefault();
+      const name = store.get('cname') || $(nameSel).value.trim() || 'Warga';
+      const msg = $(msgSel).value.trim();
+      if (!msg) return;
+      if (!store.get('cname')) { store.set('cname', name); lockName(name); }
+      $(msgSel).value = '';
+      const u = new URL('https://macaverse.my.id/lemtowok/api/chat');
+      u.searchParams.set('name', name); u.searchParams.set('prov', prov || ''); u.searchParams.set('msg', msg);
+      fetch(u).then(r => r.json()).then(r => { if (Array.isArray(r.chats)) renderChats(r.chats); }).catch(() => {});
+    });
+  }
+  bindChat('#chatForm', '#cName', '#cMsg');
+  bindChat('#chatFormM', '#cNameM', '#cMsgM');
+  $('#tabRank').addEventListener('click', () => {
+    $('#tabRank').classList.add('on'); $('#tabChat').classList.remove('on');
+    $('#rows').hidden = false; $('#chatPane').hidden = true;
+  });
+  $('#tabChat').addEventListener('click', () => {
+    $('#tabChat').classList.add('on'); $('#tabRank').classList.remove('on');
+    $('#rows').hidden = true; $('#chatPane').hidden = false;
+    $('#chatList').scrollTop = $('#chatList').scrollHeight;
+  });
+  $('#hideSide').addEventListener('click', () => {
+    const off = $('.app').classList.toggle('no-side');
+    $('#hideSide').innerHTML = `<i class="bi bi-chevron-${off ? 'right' : 'left'}"></i>`;
+  });
+  $('#chatFab').addEventListener('click', () => { $('#dlgChat').showModal(); $('#chatListM').scrollTop = $('#chatListM').scrollHeight; });
   let rateHtml = '';
   function renderTicker() {
     const parts = [];
@@ -408,9 +510,9 @@ const A_CLIPS = 14;
     } catch (e) { ac = null; }
   }
   function splat() {
-    if (muted || !ac || !buf || playing > 6) return;
+    if (muted || sfxVol <= 0 || !ac || !buf || playing > 6) return;
     const s = ac.createBufferSource(), g = ac.createGain();
-    s.buffer = buf; s.playbackRate.value = 0.94 + Math.random() * 0.14; g.gain.value = 0.8;
+    s.buffer = buf; s.playbackRate.value = 0.94 + Math.random() * 0.14; g.gain.value = sfxVol;
     s.connect(g); g.connect(ac.destination);
     playing++; s.onended = () => playing--;
     s.start(ac.currentTime + IMPACT);
@@ -422,12 +524,12 @@ const A_CLIPS = 14;
     mAudio = new Audio(MUSIC); mAudio.loop = true; mAudio.preload = 'auto';
     try {
       const src = ac.createMediaElementSource(mAudio);
-      mGain = ac.createGain(); mGain.gain.value = MUSIC_VOL;
+      mGain = ac.createGain(); mGain.gain.value = musicVol;
       src.connect(mGain); mGain.connect(ac.destination);
-    } catch (e) { mAudio.volume = MUSIC_VOL; }
+    } catch (e) { mAudio.volume = musicVol; }
   }
   function musicOn() {
-    if (muted || document.hidden) return;
+    if (muted || musicVol <= 0 || document.hidden) return;
     initAudio(); if (!ac) return;
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     initMusic(); mStarted = true;
@@ -438,7 +540,7 @@ const A_CLIPS = 14;
   const UNLOCK = ['pointerup', 'touchend', 'click', 'keydown'], unlock = () => musicOn();
   function unlockOff() { UNLOCK.forEach(ev => removeEventListener(ev, unlock, true)); }
   UNLOCK.forEach(ev => addEventListener(ev, unlock, true));
-  function duck(on) { if (mGain) mGain.gain.setTargetAtTime(on ? MUSIC_DUCK : MUSIC_VOL, ac.currentTime, 0.15); }
+  function duck(on) { if (mGain) mGain.gain.setTargetAtTime(on ? Math.min(musicVol, MUSIC_DUCK) : musicVol, ac.currentTime, 0.15); }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (mAudio) mAudio.pause(); if (ac) ac.suspend(); }
     else if (ac) { ac.resume(); if (!muted && mStarted) mAudio.play().catch(() => {}); }
@@ -449,9 +551,9 @@ const A_CLIPS = 14;
     let i; do { i = Math.random() * CLIPS.length | 0; } while (i === lastClip && CLIPS.length > 1);
     lastClip = i;
     if (!clipBuf[i]) clipBuf[i] = await ac.decodeAudioData(await (await fetch(CLIPS[i])).arrayBuffer());
-    if (muted || clipSrc) return;
+    if (muted || sfxVol <= 0 || clipSrc) return;
     const s = ac.createBufferSource(), g = ac.createGain();
-    s.buffer = clipBuf[i]; g.gain.value = 0.9; s.connect(g); g.connect(ac.destination);
+    s.buffer = clipBuf[i]; g.gain.value = sfxVol; s.connect(g); g.connect(ac.destination);
     clipSrc = s; s.onended = () => { clipSrc = null; duck(false); }; duck(true); s.start();
   }
   (function schedule() {
@@ -460,11 +562,17 @@ const A_CLIPS = 14;
       schedule();
     }, 6000 + Math.random() * 9000);
   })();
-  $('#mbtn').addEventListener('click', () => {
-    muted = !muted; store.set('mute', muted ? '1' : '0'); initAudio();
-    if (muted && clipSrc) { try { clipSrc.stop(); } catch (e) {} }
-    if (muted) { if (mAudio) mAudio.pause(); } else musicOn();
-    dirty = true; render();
+  $('#volMusic').value = Math.round(musicVol * 100);
+  $('#volSfx').value = Math.round(sfxVol * 100);
+  $('#mbtn').addEventListener('click', () => $('#dlgSet').showModal());
+  $('#volMusic').addEventListener('input', e => {
+    musicVol = e.target.value / 100; store.set('volM', musicVol);
+    if (musicVol <= 0) { if (mAudio) mAudio.pause(); }
+    else { musicOn(); if (mGain && ac) mGain.gain.setTargetAtTime(musicVol, ac.currentTime, 0.05); else if (mAudio) mAudio.volume = musicVol; }
+  });
+  $('#volSfx').addEventListener('input', e => {
+    sfxVol = e.target.value / 100; store.set('volS', sfxVol);
+    if (sfxVol <= 0 && clipSrc) { try { clipSrc.stop(); } catch (err) {} }
   });
 
   /* ---------- animasi tomat (sprite di canvas) ---------- */
