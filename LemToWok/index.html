@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .rows b{display:inline-block;font-weight:900;font-variant-numeric:tabular-nums;transform-origin:100% 50%}
 .rows li.me{background:var(--ink);color:#fff}
 .rows li.me::before{background:var(--red)}
-.rows li.me .rk{color:#fff}
+.rows li.me .rk,.rows li.me b{color:#fff}
 .only-m{display:none;padding:12px}
 .only-m .rows{margin-bottom:12px;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
 .play{padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
@@ -41,6 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .stats b{display:inline-block;font:900 clamp(44px,8vw,76px)/1 var(--f);color:var(--red);font-variant-numeric:tabular-nums;transform-origin:left bottom}
 .stats .sv{display:inline-block;font:900 28px/1.1 var(--f);font-variant-numeric:tabular-nums;transform-origin:left bottom}
 .field{--ph:min(86%,54dvh,480px);position:relative;flex:1;min-height:420px;background:var(--g1);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:48px 16px 24px;overflow:hidden}
+@media(min-width:901px){.app{height:calc(100dvh - 82px);overflow:hidden}.board{height:100%;top:0}.play{padding:12px 16px;gap:10px;height:100%;overflow:hidden}.field{--ph:min(86%,38dvh,320px);min-height:0;gap:10px;padding:12px 16px}}
 .photo{width:var(--ph);aspect-ratio:1;border:4px solid var(--ink);box-shadow:8px 8px 0 var(--red);background:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .photo img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-drag:none}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
@@ -51,7 +52,8 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .ticker-track{display:inline-flex;gap:80px;padding-left:100%;animation:ticker 25s linear infinite}
 .ticker:hover .ticker-track{animation-play-state:paused}
 @keyframes ticker{to{transform:translateX(-100%)}}
-.stats .main{min-width:0;overflow:hidden}
+.stats .main{min-width:0;flex:1;position:relative;z-index:2}
+.stats .lb{flex-shrink:0;position:relative;z-index:1}
 .stats b{max-width:100%;white-space:nowrap}
 #st{position:absolute;bottom:8px;right:12px;font-size:12px;font-weight:700;color:var(--red)}
 dialog{margin:auto;width:min(92vw,440px);max-height:86dvh;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:0;overflow:hidden}
@@ -247,15 +249,16 @@ const A_CLIPS = 14;
     const t = fmt(v), el = $('#tot');
     el.textContent = t; el.dataset.l = t.length > 9 ? 'l' : t.length > 6 ? 'm' : '';
     fitTot();
+    requestAnimationFrame(fitTot);
   }
   function fitTot() {
     const el = $('#tot'), box = el && el.parentElement;
     if (!el || !box) return;
     el.style.fontSize = '';
-    const maxW = box.clientWidth;
+    const maxW = box.clientWidth - 4;
     if (maxW > 0 && el.scrollWidth > maxW) {
       const cur = parseFloat(getComputedStyle(el).fontSize);
-      el.style.fontSize = Math.max(22, Math.floor(cur * (maxW / el.scrollWidth))) + 'px';
+      el.style.fontSize = Math.max(20, Math.floor(cur * (maxW / el.scrollWidth))) + 'px';
     }
   }
   addEventListener('resize', fitTot);
