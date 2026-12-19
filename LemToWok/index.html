@@ -46,6 +46,13 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .hint{display:flex;gap:8px;align-items:center;color:var(--g3);font-weight:700;font-size:14px;transition:opacity .4s}
 .hint.off{opacity:0}
+.foot{text-align:center;color:var(--g3);font-size:13px;font-weight:700}
+.ticker{background:var(--red);color:#fff;overflow:hidden;white-space:nowrap;font-weight:700;font-size:12px;line-height:24px;border-bottom:2px solid var(--ink)}
+.ticker-track{display:inline-flex;gap:80px;padding-left:100%;animation:ticker 25s linear infinite}
+.ticker:hover .ticker-track{animation-play-state:paused}
+@keyframes ticker{to{transform:translateX(-100%)}}
+.stats .main{min-width:0;overflow:hidden}
+.stats b{max-width:100%;white-space:nowrap}
 #st{position:absolute;bottom:8px;right:12px;font-size:12px;font-weight:700;color:var(--red)}
 dialog{margin:auto;width:min(92vw,440px);max-height:86dvh;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:0;overflow:hidden}
 dialog::backdrop{background:#000a}
@@ -80,10 +87,10 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
 .ach,#list,#dlgAll .rows{overscroll-behavior:contain}
 .btn.line{flex:1;border-color:var(--ink);color:var(--ink)}
 .btn.line:hover{background:var(--red);border-color:var(--red);color:#fff}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;gap:12px;align-items:center;background:var(--ink);color:#fff;border:3px solid var(--red);border-radius:12px;padding:12px 18px;max-width:92vw}
-.toast i{font-size:28px;color:var(--red)}
-.toast b{display:block;font-weight:900}
-.toast span{font-size:14px;color:#CFCFCF}
+.toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:var(--ink);color:#fff;border:2px solid var(--red);border-radius:10px;padding:8px 14px;width:max-content;max-width:calc(100vw - 24px)}
+.toast i{font-size:20px;color:var(--red);flex-shrink:0}
+.toast b{display:block;font-weight:900;font-size:13px;line-height:1.2}
+.toast span{font-size:12px;color:#CFCFCF;line-height:1.2}
 .ach{list-style:none;padding:0;max-height:56dvh;overflow:auto;margin:0 -16px}
 .ach li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--g2);color:var(--g3);font-weight:700}
 .ach li.ok{color:var(--ink)}
@@ -121,6 +128,7 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
     <button class="btn" id="mbtn" type="button" aria-label="Suara" aria-pressed="true"><i class="bi bi-volume-up-fill" id="mico"></i></button>
   </div>
 </header>
+<div class="ticker"><div class="ticker-track" id="ticker">Memuat kurs USD/IDR… &nbsp;•&nbsp; <i class="bi bi-facebook"></i> KatSuo &nbsp;•&nbsp; <i class="bi bi-instagram"></i> @suokatsu</div></div>
 
 <div class="app">
   <aside class="board">
@@ -153,6 +161,7 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
       <canvas id="fx"></canvas>
       <div id="st"></div>
     </section>
+    <footer class="foot">Pemain online: <span id="online">1</span></footer>
   </main>
 </div>
 
@@ -237,12 +246,39 @@ const A_CLIPS = 14;
   function setTot(v) {
     const t = fmt(v), el = $('#tot');
     el.textContent = t; el.dataset.l = t.length > 9 ? 'l' : t.length > 6 ? 'm' : '';
+    fitTot();
   }
-  let order = '', curRank = 0; const shown = {};
+  function fitTot() {
+    const el = $('#tot'), box = el && el.parentElement;
+    if (!el || !box) return;
+    el.style.fontSize = '';
+    const maxW = box.clientWidth;
+    if (maxW > 0 && el.scrollWidth > maxW) {
+      const cur = parseFloat(getComputedStyle(el).fontSize);
+      el.style.fontSize = Math.max(22, Math.floor(cur * (maxW / el.scrollWidth))) + 'px';
+    }
+  }
+  addEventListener('resize', fitTot);
+  let order = '', curRank = 0, prevRanks = null; const shown = {}, rankNews = [];
   function render() {
     dirty = false;
     const rows = PROV.map(p => ({ p, s: scores[p] + (p === prov ? pending : 0) }))
       .sort((a, b) => b.s - a.s || a.p.localeCompare(b.p, 'id'));
+    if (prevRanks) {
+      let changed = false;
+      rows.forEach((r, i) => {
+        const nr = i + 1, or = prevRanks[r.p];
+        if (or && nr !== or) {
+          const ico = nr < or ? '<i class="bi bi-arrow-up"></i>' : '<i class="bi bi-arrow-down"></i>';
+          const act = nr < or ? 'naik' : 'turun';
+          rankNews.unshift(`<span>${r.p} ${act} ke #${nr} ${ico}</span>`);
+          changed = true;
+        }
+      });
+      if (rankNews.length > 4) rankNews.length = 4;
+      if (changed && typeof renderTicker === 'function') renderTicker();
+    }
+    prevRanks = Object.fromEntries(rows.map((r, i) => [r.p, i + 1]));
     const max = Math.max(1, rows[0].s), key = rows.map(r => r.p).join('|'), reorder = key !== order;
     order = key;
     rows.forEach((r, i) => {
@@ -310,10 +346,35 @@ const A_CLIPS = 14;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
-      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => scores[x.n] = x.s); dirty = true; $('#st').textContent = ''; })
+      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => scores[x.n] = x.s); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); dirty = true; $('#st').textContent = ''; })
       .catch(() => { inflight = false; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
+  let rateHtml = '';
+  function renderTicker() {
+    const parts = [];
+    if (rateHtml) parts.push(rateHtml);
+    rankNews.forEach(x => parts.push(x));
+    parts.push(`<span><i class="bi bi-facebook"></i> KatSuo</span>`, `<span><i class="bi bi-instagram"></i> @suokatsu</span>`);
+    const item = parts.join('');
+    $('#ticker').innerHTML = item + item;
+  }
+  function loadRate() {
+    fetch('https://macaverse.my.id/lemtowok/api/rate')
+      .then(r => r.json())
+      .then(d => {
+        if (!d || !d.idr) return;
+        const val = Math.round(d.idr);
+        const prev = Number(d.prev || store.get('lastIdr') || val);
+        store.set('lastIdr', val);
+        const ico = val > prev ? '<i class="bi bi-graph-down-arrow"></i>' : '<i class="bi bi-graph-up-arrow"></i>';
+        rateHtml = `<span>Tahukah kamu? 1 USD = Rp${val.toLocaleString('id-ID')} ${ico}</span>`;
+        renderTicker();
+      })
+      .catch(() => { renderTicker(); });
+  }
+  loadRate();
+  setInterval(loadRate, 30000);
   setInterval(() => { store.set('mine', mine); store.set('pend', pending); if (dirty) render(); }, 400);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); });
 
