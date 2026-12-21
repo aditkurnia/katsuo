@@ -34,6 +34,8 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .rows li.me{background:var(--ink);color:#fff}
 .rows li.me::before{background:var(--red)}
 .rows li.me .rk,.rows li.me b{color:#fff}
+.rows .pc{font-size:11px;font-weight:700;color:var(--g3);margin-left:6px;white-space:nowrap}
+.rows li.me .pc{color:#ddd}
 .only-m{display:none;padding:12px}
 .only-m .rows{margin-bottom:12px;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
 .play{padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
@@ -276,7 +278,7 @@ const A_CLIPS = 14;
   const cid = store.get('cid') || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cid', v); return v; })();
   let prov = store.get('prov'), mine = +store.get('mine') || 0, pending = +store.get('pend') || 0, muted = store.get('mute') === '1', musicVol = store.get('volM') !== null ? +store.get('volM') : 0.5, sfxVol = store.get('volS') !== null ? +store.get('volS') : 0.8;
   if (!PROV.includes(prov)) prov = null;
-  const scores = {}; PROV.forEach(p => scores[p] = 0);
+  const scores = {}, pOnline = {}; PROV.forEach(p => { scores[p] = 0; pOnline[p] = 0; });
   let inflight = false, dirty = true, lastTap = 0;
   const field = $('#field'), cv = $('#fx'), ctx = cv.getContext('2d'), pw = $('#pw');
   $('#photo').src = A.photo;
@@ -346,6 +348,8 @@ const A_CLIPS = 14;
         const e = m[r.p];
         if (reorder) ul.appendChild(e.li);
         e.rk.textContent = i + 1; e.b.textContent = fmt(r.s);
+        const pc = pOnline[r.p] || 0;
+        e.nm.innerHTML = pc > 0 ? `${r.p}<span class="pc"><i class="bi bi-person-fill"></i>${pc}</span>` : r.p;
         e.li.style.setProperty('--w', w); e.li.classList.toggle('me', r.p === prov);
         if (up) pop(e.b);
       });
@@ -399,7 +403,7 @@ const A_CLIPS = 14;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
-      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => scores[x.n] = x.s); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); dirty = true; $('#st').textContent = ''; })
+      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); dirty = true; $('#st').textContent = ''; })
       .catch(() => { inflight = false; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
