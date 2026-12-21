@@ -283,9 +283,9 @@ const A_CLIPS = 14;
   const field = $('#field'), cv = $('#fx'), ctx = cv.getContext('2d'), pw = $('#pw');
   let photoSwapped = false;
   function updatePhoto() {
-    if (!photoSwapped && mine >= 100000) { photoSwapped = true; $('#photo').src = A.photo100k; }
+    if (!photoSwapped && mine >= 1000) { photoSwapped = true; $('#photo').src = A.photo100k; }
   }
-  $('#photo').src = mine >= 100000 ? (photoSwapped = true, A.photo100k) : A.photo;
+  $('#photo').src = mine >= 1000 ? (photoSwapped = true, A.photo100k) : A.photo;
   const sprite = new Image(); sprite.src = A.sprite;
   const mine$ = () => (scores[prov] || 0) + pending;
 
