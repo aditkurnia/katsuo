@@ -254,7 +254,7 @@ const API = 'https://macaverse.my.id/lemtowok/api/sync';
 
 const PROV = ["Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Kepulauan Riau", "Jambi", "Sumatera Selatan", "Kepulauan Bangka Belitung", "Bengkulu", "Lampung", "DKI Jakarta", "Banten", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur", "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara", "Sulawesi Utara", "Gorontalo", "Sulawesi Tengah", "Sulawesi Barat", "Sulawesi Selatan", "Sulawesi Tenggara", "Maluku", "Maluku Utara", "Papua Barat", "Papua Barat Daya", "Papua", "Papua Tengah", "Papua Pegunungan", "Papua Selatan"];
 
-window.ASSETS = { photo: 'assets/photo.webp', sprite: 'assets/sprite.webp', hit: 'assets/hit.mp3', meta: {"n": 35, "cols": 6, "w": 117, "h": 200, "cx": 62.065286065286074, "cy": 159.59266409266408} };
+window.ASSETS = { photo: 'assets/photo.webp', photo100k: 'assets/photo_100k.jpg', sprite: 'assets/sprite.webp', hit: 'assets/hit.mp3', meta: {"n": 35, "cols": 6, "w": 117, "h": 200, "cx": 62.065286065286074, "cy": 159.59266409266408} };
 const A_CLIPS = 14;
 (() => {
   const A = window.ASSETS, M = A.meta, FPS = 15, LIFE = M.n / FPS, FADE = 0.8, IMPACT = 1.15;
@@ -281,7 +281,11 @@ const A_CLIPS = 14;
   const scores = {}, pOnline = {}; PROV.forEach(p => { scores[p] = 0; pOnline[p] = 0; });
   let inflight = false, dirty = true, lastTap = 0;
   const field = $('#field'), cv = $('#fx'), ctx = cv.getContext('2d'), pw = $('#pw');
-  $('#photo').src = A.photo;
+  let photoSwapped = false;
+  function updatePhoto() {
+    if (!photoSwapped && mine >= 100000) { photoSwapped = true; $('#photo').src = A.photo100k; }
+  }
+  $('#photo').src = mine >= 100000 ? (photoSwapped = true, A.photo100k) : A.photo;
   const sprite = new Image(); sprite.src = A.sprite;
   const mine$ = () => (scores[prov] || 0) + pending;
 
@@ -382,7 +386,7 @@ const A_CLIPS = 14;
     setTot(v); $('#mine').textContent = fmt(mine);
     const me = mrows.find(e => e.p === prov);
     if (me) { me.s = v; me.b.textContent = fmt(v); pop(me.b); }
-    pop($('#tot')); pop($('#mine'));
+    pop($('#tot')); pop($('#mine')); updatePhoto();
     lists.forEach(({ m }) => { const e = m[prov]; e.b.textContent = fmt(v); pop(e.b); });
     mini.b.textContent = fmt(v); pop(mini.b);
   }
