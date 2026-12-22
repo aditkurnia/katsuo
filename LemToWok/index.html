@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<script src="https://challenges.cloudflare.com/turnstile/api.js" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/api.js?render=explicit" async defer></script>
 <style>
 :root{--red:#E3261B;--ink:#000;--paper:#fff;--g1:#F0F0F0;--g2:#E2E2E2;--g3:#595959;--f:Archivo,"Helvetica Neue",Arial,system-ui,sans-serif}
 *{box-sizing:border-box;margin:0}
@@ -221,7 +221,7 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
     <p>Buat nama panggilan dulu sebelum bermain. <b>Jangan gunakan nama asli!</b></p>
     <input id="initName" type="text" maxlength="24" placeholder="Contoh: Warga+62" autocomplete="off" required style="width:100%;padding:11px 14px;border-radius:8px;border:2px solid var(--ink);font:inherit">
     <div id="cfWrap" style="display:flex;justify-content:center;min-height:65px">
-      <div class="cf-turnstile" id="cfWidget" data-sitekey="0x4AAAAAAG7cL_Go9QbfymP0"></div>
+      <div id="cfWidget"></div>
     </div>
     <small id="nameErr" style="color:var(--red);font-weight:700" hidden></small>
     <button class="btn dark" type="submit" id="nameSubmit">Masuk &amp; Main</button>
@@ -539,10 +539,24 @@ const A_CLIPS = 14;
       btn.disabled = false; btn.textContent = 'Masuk & Main';
     }
   });
+  let cfRendered = false;
+  function mountTurnstile() {
+    if (cfRendered) return;
+    if (window.turnstile) {
+      cfRendered = true;
+      window.turnstile.render('#cfWidget', { sitekey: '0x4AAAAAAG7cL_Go9QbfymP0', theme: 'light' });
+    } else {
+      setTimeout(mountTurnstile, 250);
+    }
+  }
   function requireName() {
     const saved = store.get('cname') || '';
     if (saved && !initName.value) initName.value = saved;
-    if (store.get('verified_cf') !== '1' || !saved) { dlgName.showModal(); return true; }
+    if (store.get('verified_cf') !== '1' || !saved) {
+      dlgName.showModal();
+      mountTurnstile();
+      return true;
+    }
     return false;
   }
   const dlg = $('#dlg'), list = $('#list'), q = $('#q');
