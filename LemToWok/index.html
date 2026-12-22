@@ -62,10 +62,11 @@ button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 .chat-pane{display:flex;flex-direction:column;height:calc(100% - 54px);animation:chatIn .28s cubic-bezier(.22,1,.36,1)}
 .chat-list{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-height:180px}
 .chat-msg{background:var(--g1);border-radius:8px;padding:7px 10px;font-size:13px;line-height:1.35;word-break:break-word;animation:chatIn .25s cubic-bezier(.22,1,.36,1)}
+.chat-msg.sys{background:none;text-align:center;color:var(--g3);font-size:11.5px;font-weight:700;padding:4px 8px;border-radius:999px;align-self:center;max-width:94%}
 @keyframes chatIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .chat-msg b{color:var(--red);font-weight:800}
 .chat-msg small{color:var(--g3);font-size:11px;margin-left:4px}
-.chat-form{display:grid;grid-template-columns:92px 1fr auto;gap:6px;padding:10px 12px;border-top:2px solid var(--g2);background:#fff}
+.chat-form{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px 12px;border-top:2px solid var(--g2);background:#fff}
 .chat-form input{min-width:0;padding:7px 9px;border:2px solid var(--ink);border-radius:8px;font:inherit;font-size:13px}
 .chat-form button{background:var(--red);color:#fff;border-radius:8px;padding:0 12px;font-weight:800;font-size:13px}
 .chat-fab{display:none;position:fixed;right:16px;bottom:16px;z-index:15;width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;border:3px solid var(--ink);box-shadow:0 4px 12px #0004;align-items:center;justify-content:center;font-size:22px}
@@ -159,16 +160,17 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
   <aside class="board">
     <div class="board-head">
       <div class="board-tabs">
-        <button type="button" class="tab-btn on" id="tabRank"><i class="bi bi-trophy-fill"></i>Peringkat</button>
-        <button type="button" class="tab-btn" id="tabChat"><i class="bi bi-chat-dots-fill"></i>Chat WNI</button>
+        <button type="button" class="tab-btn on" id="tabRank"><i class="bi bi-trophy-fill"></i>Provinsi</button>
+        <button type="button" class="tab-btn" id="tabUser"><i class="bi bi-person-fill"></i>User</button>
+        <button type="button" class="tab-btn" id="tabChat"><i class="bi bi-chat-dots-fill"></i>Chat</button>
       </div>
       <button type="button" class="side-hide" id="hideSide" aria-label="Sembunyikan sidebar" title="Sembunyikan"><i class="bi bi-chevron-left"></i></button>
     </div>
     <ol class="rows" id="rows"></ol>
+    <ol class="rows" id="userRows" hidden></ol>
     <div class="chat-pane" id="chatPane" hidden>
       <div class="chat-list" id="chatList"></div>
       <form class="chat-form" id="chatForm">
-        <input id="cName" type="text" maxlength="24" placeholder="Nama" aria-label="Nama">
         <input id="cMsg" type="text" maxlength="200" placeholder="Tulis pesan..." aria-label="Pesan" required>
         <button type="submit" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
       </form>
@@ -208,7 +210,6 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
   <div class="dh"><h2>Chat WNI</h2><button type="button" data-close aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div>
   <div class="chat-list" id="chatListM" style="max-height:52dvh"></div>
   <form class="chat-form" id="chatFormM">
-    <input id="cNameM" type="text" maxlength="24" placeholder="Nama" aria-label="Nama">
     <input id="cMsgM" type="text" maxlength="200" placeholder="Tulis pesan..." aria-label="Pesan" required>
     <button type="submit" aria-label="Kirim"><i class="bi bi-send-fill"></i></button>
   </form>
@@ -420,7 +421,7 @@ const A_CLIPS = 14;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
-      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); dirty = true; $('#st').textContent = ''; })
+      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); if (Array.isArray(r.topUsers)) renderUsers(r.topUsers); dirty = true; $('#st').textContent = ''; })
       .catch(() => { inflight = false; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
@@ -430,7 +431,7 @@ const A_CLIPS = 14;
     const key = list.map(x => x.id).join(',');
     if (key === lastChatKey) return;
     lastChatKey = key;
-    const html = list.length ? list.map((x, i) => `<div class="chat-msg" style="animation-delay:${i * 5}ms"><b>${esc(x.name)}</b>${x.prov ? `<small>(${esc(x.prov)})</small>` : ''}<div>${esc(x.msg)}</div></div>`).join('') : '<div style="color:var(--g3);font-size:13px;text-align:center;padding:16px">Belum ada pesan.</div>';
+    const html = list.length ? list.map((x, i) => x.sys ? `<div class="chat-msg sys" style="animation-delay:${i * 5}ms">${esc(x.msg)}</div>` : `<div class="chat-msg" style="animation-delay:${i * 5}ms"><b>${esc(x.name)}</b>${x.prov ? `<small>(${esc(x.prov)})</small>` : ''}<div>${esc(x.msg)}</div></div>`).join('') : '<div style="color:var(--g3);font-size:13px;text-align:center;padding:16px">Belum ada pesan.</div>';
     ['#chatList', '#chatListM'].forEach(sel => {
       const el = $(sel);
       if (!el) return;
@@ -438,39 +439,41 @@ const A_CLIPS = 14;
       el.scrollTop = el.scrollHeight;
     });
   }
-  function lockName(name) {
-    ['#cName', '#cNameM'].forEach(s => {
-      const el = $(s);
-      if (!el) return;
-      el.value = name; el.readOnly = true; el.style.background = 'var(--g1)';
-    });
-  }
-  function bindChat(formSel, nameSel, msgSel) {
-    const saved = store.get('cname') || '';
-    if (saved) lockName(saved);
+  function bindChat(formSel, msgSel) {
     $(formSel).addEventListener('submit', e => {
       e.preventDefault();
-      const name = store.get('cname') || $(nameSel).value.trim() || 'Warga';
+      const name = store.get('cname') || 'Warga';
       const msg = $(msgSel).value.trim();
       if (!msg) return;
-      if (!store.get('cname')) { store.set('cname', name); lockName(name); }
       $(msgSel).value = '';
       const u = new URL('https://macaverse.my.id/lemtowok/api/chat');
       u.searchParams.set('name', name); u.searchParams.set('prov', prov || ''); u.searchParams.set('msg', msg);
       fetch(u).then(r => r.json()).then(r => { if (Array.isArray(r.chats)) renderChats(r.chats); }).catch(() => {});
     });
   }
-  bindChat('#chatForm', '#cName', '#cMsg');
-  bindChat('#chatFormM', '#cNameM', '#cMsgM');
-  $('#tabRank').addEventListener('click', () => {
-    $('#tabRank').classList.add('on'); $('#tabChat').classList.remove('on');
-    $('#rows').hidden = false; $('#chatPane').hidden = true;
-  });
-  $('#tabChat').addEventListener('click', () => {
-    $('#tabChat').classList.add('on'); $('#tabRank').classList.remove('on');
-    $('#rows').hidden = true; $('#chatPane').hidden = false;
-    $('#chatList').scrollTop = $('#chatList').scrollHeight;
-  });
+  bindChat('#chatForm', '#cMsg');
+  bindChat('#chatFormM', '#cMsgM');
+  let lastUserKey = '';
+  function renderUsers(list) {
+    const key = list.map(u => `${u.name}:${u.score}`).join('|');
+    if (key === lastUserKey) return;
+    lastUserKey = key;
+    const el = $('#userRows');
+    if (!el) return;
+    const max = Math.max(1, (list[0] && list[0].score) || 1);
+    const myName = (store.get('cname') || '').toLowerCase();
+    el.innerHTML = list.length ? list.map((u, i) => `<li class="${u.name.toLowerCase() === myName ? 'me' : ''}" style="--w:${(u.score / max * 100).toFixed(1)}%"><span class="rk">${i + 1}</span><span class="nm">${esc(u.name)}${u.prov ? `<span class="pc">${esc(u.prov)}</span>` : ''}</span><b>${fmt(u.score)}</b></li>`).join('') : '<li style="display:block;text-align:center;color:var(--g3);padding:16px">Belum ada skor user.</li>';
+  }
+  const setTab = id => {
+    ['#tabRank', '#tabUser', '#tabChat'].forEach(s => $(s).classList.toggle('on', s === id));
+    $('#rows').hidden = id !== '#tabRank';
+    $('#userRows').hidden = id !== '#tabUser';
+    $('#chatPane').hidden = id !== '#tabChat';
+    if (id === '#tabChat') $('#chatList').scrollTop = $('#chatList').scrollHeight;
+  };
+  $('#tabRank').addEventListener('click', () => setTab('#tabRank'));
+  $('#tabUser').addEventListener('click', () => setTab('#tabUser'));
+  $('#tabChat').addEventListener('click', () => setTab('#tabChat'));
   $('#hideSide').addEventListener('click', () => {
     const off = $('.app').classList.toggle('no-side');
     $('#hideSide').innerHTML = `<i class="bi bi-chevron-${off ? 'right' : 'left'}"></i>`;
@@ -526,7 +529,7 @@ const A_CLIPS = 14;
       const res = await fetch(u).then(r => r.json());
       if (!res.ok) throw new Error(res.error || 'Gagal verifikasi');
       store.set('cname', nm);
-      if (typeof lockName === 'function') lockName(nm);
+      store.set('verified_cf', '1');
       dlgName.close();
       if (!requireName() && !prov) openPicker();
     } catch (err) {
@@ -537,7 +540,9 @@ const A_CLIPS = 14;
     }
   });
   function requireName() {
-    if (!store.get('cname')) { dlgName.showModal(); return true; }
+    const saved = store.get('cname') || '';
+    if (saved && !initName.value) initName.value = saved;
+    if (store.get('verified_cf') !== '1' || !saved) { dlgName.showModal(); return true; }
     return false;
   }
   const dlg = $('#dlg'), list = $('#list'), q = $('#q');
