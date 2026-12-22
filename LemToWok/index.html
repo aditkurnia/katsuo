@@ -544,7 +544,14 @@ const A_CLIPS = 14;
     if (cfRendered) return;
     if (window.turnstile) {
       cfRendered = true;
-      window.turnstile.render('#cfWidget', { sitekey: '0x4AAAAAAG7cL_Go9QbfymP0', theme: 'light' });
+      window.turnstile.render('#cfWidget', {
+        sitekey: '0x4AAAAAAG7cL_Go9QbfymP0',
+        theme: 'light',
+        'error-callback': function(code) {
+          nameErr.textContent = 'Cloudflare error: ' + code;
+          nameErr.hidden = false;
+        }
+      });
     } else {
       setTimeout(mountTurnstile, 250);
     }
