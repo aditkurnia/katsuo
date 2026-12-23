@@ -290,6 +290,9 @@ const A_CLIPS = 14;
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   const cid = store.get('cid') || (() => { const v = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cid', v); return v; })();
+  if (store.get('score_reset_v2') !== '1') {
+    store.set('mine', 0); store.set('pend', 0); store.set('score_reset_v2', '1');
+  }
   let prov = store.get('prov'), mine = +store.get('mine') || 0, pending = +store.get('pend') || 0, muted = store.get('mute') === '1', musicVol = store.get('volM') !== null ? +store.get('volM') : 0.5, sfxVol = store.get('volS') !== null ? +store.get('volS') : 0.8;
   if (!PROV.includes(prov)) prov = null;
   const scores = {}, pOnline = {}; PROV.forEach(p => { scores[p] = 0; pOnline[p] = 0; });
@@ -409,29 +412,63 @@ const A_CLIPS = 14;
   $('#dlgAll').addEventListener('click', e => { if (e.target.id === 'dlgAll') e.target.close(); });
 
   /* ---------- sinkronisasi ke Google Sheet ---------- */
+  let myPubIp = '', isBanned = false;
+  fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => { if (d && d.ip) myPubIp = d.ip; }).catch(() => {
+    fetch('https://api64.ipify.org?format=json').then(r => r.json()).then(d => { if (d && d.ip) myPubIp = d.ip; }).catch(() => {});
+  });
+  function showBanned() {
+    if (isBanned) return;
+    isBanned = true;
+    document.body.innerHTML = '<div style="min-height:100dvh;display:grid;place-items:center;background:#000;color:#fff;padding:24px;text-align:center;font-family:Archivo,sans-serif"><div style="max-width:420px;border:3px solid #E3261B;border-radius:14px;padding:28px 22px"><div style="font-size:42px;margin-bottom:8px">⛔</div><h1 style="font:900 24px/1.2 Archivo,sans-serif;color:#E3261B;margin-bottom:10px">Akses Diblokir</h1><p style="color:#CFCFCF;font-size:15px">IP atau perangkat kamu telah diblokir karena terdeteksi menggunakan bot/inject skor.</p></div></div>';
+  }
+  function getFp() {
+    try {
+      const raw = [screen.width, screen.height, screen.colorDepth, Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language, navigator.hardwareConcurrency || 0, navigator.platform || ''].join('|');
+      let h = 2166136261;
+      for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return (h >>> 0).toString(36) + '-' + raw.length;
+    } catch { return ''; }
+  }
+  const myFp = getFp();
   function api(p) {
     const u = new URL(API);
     Object.keys(p).forEach(k => u.searchParams.set(k, p[k]));
+    if (myPubIp) u.searchParams.set('pubip', myPubIp);
+    const auth = store.get('auth_tok');
+    if (auth) u.searchParams.set('auth', auth);
     u.searchParams.set('t', Date.now());
-    return fetch(u).then(r => r.json()).then(r => { if (!r.scores) throw new Error(r.error); return r; });
+    return fetch(u).then(r => r.json()).then(r => { if (r.error === 'blocked') { showBanned(); throw new Error('blocked'); } if (!r.scores) throw new Error(r.error); return r; });
   }
   function sync() {
-    if (inflight) return;
+    if (inflight || isBanned) return;
     if (document.hidden && !pending) return;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
       .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); if (Array.isArray(r.topUsers)) renderUsers(r.topUsers); dirty = true; $('#st').textContent = ''; })
-      .catch(() => { inflight = false; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
+      .catch(e => { inflight = false; if (e && e.message === 'blocked') return; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let lastChatKey = '';
+  function timeAgo(ts) {
+    if (!ts) return '';
+    const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (s < 60) return 'baru saja';
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} menit lalu`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} jam lalu`;
+    return `${Math.floor(h / 24)} hari lalu`;
+  }
   function renderChats(list) {
-    const key = list.map(x => x.id).join(',');
+    const key = list.map(x => x.id).join(',') + '|' + Math.floor(Date.now() / 60000);
     if (key === lastChatKey) return;
     lastChatKey = key;
-    const html = list.length ? list.map((x, i) => x.sys ? `<div class="chat-msg sys" style="animation-delay:${i * 5}ms">${esc(x.msg)}</div>` : `<div class="chat-msg" style="animation-delay:${i * 5}ms"><b>${esc(x.name)}</b>${x.prov ? `<small>(${esc(x.prov)})</small>` : ''}<div>${esc(x.msg)}</div></div>`).join('') : '<div style="color:var(--g3);font-size:13px;text-align:center;padding:16px">Belum ada pesan.</div>';
+    const html = list.length ? list.map((x, i) => x.sys
+      ? `<div class="chat-msg sys" style="animation-delay:${i * 5}ms">${esc(x.msg)}</div>`
+      : `<div class="chat-msg" style="animation-delay:${i * 5}ms"><div><b>${esc(x.name)}</b>${x.ach ? `<small> - ${esc(x.ach)}</small>` : ''}${x.prov ? `<small> (${esc(x.prov)})</small>` : ''}${x.ts ? `<small style="float:right">${timeAgo(x.ts)}</small>` : ''}</div><div>${esc(x.msg)}</div></div>`
+    ).join('') : '<div style="color:var(--g3);font-size:13px;text-align:center;padding:16px">Belum ada pesan.</div>';
     ['#chatList', '#chatListM'].forEach(sel => {
       const el = $(sel);
       if (!el) return;
@@ -447,6 +484,7 @@ const A_CLIPS = 14;
       if (!msg) return;
       $(msgSel).value = '';
       const u = new URL('https://macaverse.my.id/lemtowok/api/chat');
+      u.searchParams.set('cid', cid); if (myPubIp) u.searchParams.set('pubip', myPubIp);
       u.searchParams.set('name', name); u.searchParams.set('prov', prov || ''); u.searchParams.set('msg', msg);
       fetch(u).then(r => r.json()).then(r => { if (Array.isArray(r.chats)) renderChats(r.chats); }).catch(() => {});
     });
@@ -526,8 +564,11 @@ const A_CLIPS = 14;
       const u = new URL('https://macaverse.my.id/lemtowok/api/register');
       u.searchParams.set('cid', cid); u.searchParams.set('name', nm);
       u.searchParams.set('token', token); u.searchParams.set('pubip', pubip);
+      if (myFp) u.searchParams.set('fp', myFp);
       const res = await fetch(u).then(r => r.json());
+      if (res.error === 'blocked') { dlgName.close(); showBanned(); return; }
       if (!res.ok) throw new Error(res.error || 'Gagal verifikasi');
+      if (res.auth) store.set('auth_tok', res.auth);
       store.set('cname', nm);
       store.set('verified_cf', '1');
       dlgName.close();
