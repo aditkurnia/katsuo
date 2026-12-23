@@ -135,11 +135,14 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
   .only-m{display:block}
   .play{padding:12px;gap:12px}
   .stats{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:14px 16px}
-  .top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+  .top{display:grid;grid-template-columns:minmax(0,44%) minmax(0,56%);gap:10px;align-items:center}
   .lb{display:block;min-width:0}
+  #mlb li{grid-template-columns:14px minmax(0,1fr) auto;gap:4px;padding:0 5px;font-size:11px;line-height:20px}
+  #mlb b{font-size:11px;line-height:20px}
+  .stats b{font-size:clamp(24px,9vw,40px)}
   .sub{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  #tot[data-l=m]{font-size:30px}
-  #tot[data-l=l]{font-size:24px}
+  #tot[data-l=m]{font-size:clamp(20px,7vw,30px)}
+  #tot[data-l=l]{font-size:clamp(16px,5.5vw,24px)}
   .actions .btn{padding:9px 6px;font-size:13px;gap:6px;white-space:nowrap}
   .field{min-height:0;padding:36px 12px 20px;--ph:min(88%,50dvh)}
   .bar h1{font-size:16px}
@@ -255,10 +258,17 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
   </div>
 </dialog>
 <dialog id="dlgSet" class="closable">
-  <div class="dh"><h2>Pengaturan Suara</h2><button type="button" data-close aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div>
+  <div class="dh"><h2>Pengaturan</h2><button type="button" data-close aria-label="Tutup"><i class="bi bi-x-lg"></i></button></div>
   <div class="db" style="display:grid;gap:14px">
     <label style="display:grid;gap:6px;font-weight:700">Musik Latar <input id="volMusic" type="range" min="0" max="100" value="50" style="accent-color:var(--red)"></label>
     <label style="display:grid;gap:6px;font-weight:700">Efek Suara (SFX) <input id="volSfx" type="range" min="0" max="100" value="80" style="accent-color:var(--red)"></label>
+    <hr style="border:0;border-top:2px solid var(--g2)">
+    <button type="button" class="btn line" id="bugToggle" style="width:100%"><i class="bi bi-bug-fill"></i>Laporan / Bug</button>
+    <form id="bugForm" hidden style="display:grid;gap:8px">
+      <textarea id="bugMsg" rows="3" maxlength="300" required placeholder="Ceritakan bug atau saran perbaikan..." style="width:100%;padding:10px 12px;border-radius:8px;border:2px solid var(--ink);font:inherit;font-size:14px;resize:vertical"></textarea>
+      <small id="bugErr" hidden style="color:var(--red);font-weight:700;font-size:12px"></small>
+      <button type="submit" class="btn dark" id="bugBtn">Kirim Laporan</button>
+    </form>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -739,6 +749,35 @@ const A_CLIPS = 14;
   $('#volSfx').addEventListener('input', e => {
     sfxVol = e.target.value / 100; store.set('volS', sfxVol);
     if (sfxVol <= 0 && clipSrc) { try { clipSrc.stop(); } catch (err) {} }
+  });
+  $('#bugToggle').addEventListener('click', () => {
+    const f = $('#bugForm'); f.hidden = !f.hidden;
+    if (!f.hidden) $('#bugMsg').focus();
+  });
+  $('#bugForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const msg = $('#bugMsg').value.trim(), err = $('#bugErr'), btn = $('#bugBtn');
+    if (!msg) return;
+    err.hidden = true; btn.disabled = true; btn.textContent = 'Mengirim…';
+    try {
+      const u = new URL('https://macaverse.my.id/lemtowok/api/report');
+      u.searchParams.set('cid', cid);
+      if (myPubIp) u.searchParams.set('pubip', myPubIp);
+      u.searchParams.set('name', store.get('cname') || '');
+      u.searchParams.set('prov', prov || '');
+      u.searchParams.set('msg', msg);
+      const r = await fetch(u).then(x => x.json());
+      if (!r.ok) { err.textContent = r.error || 'Gagal mengirim laporan.'; err.hidden = false; }
+      else {
+        $('#bugMsg').value = '';
+        $('#bugForm').hidden = true;
+        toast('bi-check-circle-fill', 'Laporan terkirim', 'Terima kasih atas masukannya!');
+      }
+    } catch {
+      err.textContent = 'Koneksi bermasalah, coba lagi.'; err.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Kirim Laporan';
+    }
   });
 
   /* ---------- animasi tomat (sprite di canvas) ---------- */
