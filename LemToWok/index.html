@@ -419,7 +419,50 @@ const A_CLIPS = 14;
   function showBanned() {
     if (isBanned) return;
     isBanned = true;
-    document.body.innerHTML = '<div style="min-height:100dvh;display:grid;place-items:center;background:#000;color:#fff;padding:24px;text-align:center;font-family:Archivo,sans-serif"><div style="max-width:420px;border:3px solid #E3261B;border-radius:14px;padding:28px 22px"><div style="font-size:42px;margin-bottom:8px">⛔</div><h1 style="font:900 24px/1.2 Archivo,sans-serif;color:#E3261B;margin-bottom:10px">Akses Diblokir</h1><p style="color:#CFCFCF;font-size:15px">IP atau perangkat kamu telah diblokir karena terdeteksi menggunakan bot/inject skor.</p></div></div>';
+    const sent = store.get('appeal_sent') === '1';
+    document.body.innerHTML =
+      '<div style="min-height:100dvh;display:grid;place-items:center;background:#000;color:#fff;padding:24px;text-align:center;font-family:Archivo,sans-serif">' +
+        '<div style="width:min(92vw,420px);border:3px solid #E3261B;border-radius:14px;padding:28px 22px">' +
+          '<div style="font-size:42px;margin-bottom:8px">⛔</div>' +
+          '<h1 style="font:900 24px/1.2 Archivo,sans-serif;color:#E3261B;margin-bottom:10px">Akses Diblokir</h1>' +
+          '<p style="color:#CFCFCF;font-size:15px">IP atau perangkat kamu telah diblokir karena terdeteksi menggunakan bot/inject skor.</p>' +
+          (sent
+            ? '<p style="margin-top:16px;color:#CFCFCF;font-size:13px;font-weight:700">Laporan kesalahanmu sudah terkirim.</p>'
+            : '<button type="button" id="appealToggle" style="margin-top:16px;color:#fff;text-decoration:underline;font-size:13px;font-weight:700;background:none;border:0;cursor:pointer">Ada yang salah?</button>' +
+              '<form id="appealForm" hidden style="margin-top:14px;display:grid;gap:8px;text-align:left">' +
+                '<textarea id="appealMsg" rows="3" maxlength="300" required placeholder="Jelaskan kenapa menurutmu ini kesalahan sistem..." style="width:100%;padding:10px 12px;border-radius:8px;border:2px solid #fff;background:#111;color:#fff;font:inherit;font-size:14px;resize:vertical"></textarea>' +
+                '<small id="appealErr" hidden style="color:#ff7b72;font-weight:700;font-size:12px"></small>' +
+                '<button type="submit" id="appealBtn" style="padding:10px 14px;border-radius:8px;border:0;background:#E3261B;color:#fff;font-weight:800;font-size:14px;cursor:pointer">Kirim Laporan</button>' +
+              '</form>') +
+        '</div>' +
+      '</div>';
+    const tg = document.getElementById('appealToggle');
+    const fm = document.getElementById('appealForm');
+    if (tg && fm) {
+      tg.addEventListener('click', () => { fm.hidden = !fm.hidden; if (!fm.hidden) document.getElementById('appealMsg').focus(); });
+      fm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const msg = document.getElementById('appealMsg').value.trim();
+        const err = document.getElementById('appealErr');
+        const btn = document.getElementById('appealBtn');
+        if (!msg) return;
+        err.hidden = true; btn.disabled = true; btn.textContent = 'Mengirim…';
+        try {
+          const u = new URL('https://macaverse.my.id/lemtowok/api/appeal');
+          u.searchParams.set('cid', cid);
+          if (myPubIp) u.searchParams.set('pubip', myPubIp);
+          u.searchParams.set('msg', msg);
+          const r = await fetch(u).then(x => x.json());
+          if (!r.ok) { err.textContent = r.error || 'Gagal mengirim laporan.'; err.hidden = false; if (r.error && /sudah/i.test(r.error)) { store.set('appeal_sent', '1'); btn.remove(); } else { btn.disabled = false; btn.textContent = 'Kirim Laporan'; } return; }
+          store.set('appeal_sent', '1');
+          fm.outerHTML = '<p style="margin-top:16px;color:#7ee787;font-size:13px;font-weight:700">Laporan berhasil dikirim ke admin.</p>';
+          tg.remove();
+        } catch {
+          err.textContent = 'Koneksi bermasalah, coba lagi.';
+          err.hidden = false; btn.disabled = false; btn.textContent = 'Kirim Laporan';
+        }
+      });
+    }
   }
   function getFp() {
     try {
