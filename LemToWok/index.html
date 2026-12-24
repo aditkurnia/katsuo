@@ -467,6 +467,8 @@ const A_CLIPS = 14;
         try {
           const u = new URL('https://macaverse.my.id/lemtowok/api/appeal');
           u.searchParams.set('cid', cid);
+          u.searchParams.set('name', store.get('cname') || '');
+          u.searchParams.set('prov', prov || '');
           if (myPubIp) u.searchParams.set('pubip', myPubIp);
           u.searchParams.set('msg', msg);
           const r = await fetch(u).then(x => x.json());
