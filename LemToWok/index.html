@@ -271,6 +271,13 @@ dialog .db{max-height:calc(86dvh - 64px);overflow:auto;overscroll-behavior:conta
     </form>
   </div>
 </dialog>
+<dialog id="dlgWarn">
+  <div class="dh"><h2><i class="bi bi-exclamation-triangle-fill" style="color:var(--red);margin-right:6px"></i>Peringatan <span id="warnCount"></span></h2></div>
+  <div class="db" style="display:grid;gap:14px">
+    <p id="warnMsg" style="color:var(--ink);font-size:15px;font-weight:700;margin:0">Kamu kecepetan sampai sistem mengira kamu bot, jadi turunin kecepatan tap-mu!</p>
+    <button type="button" class="btn dark" id="warnOk">Oke</button>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -498,7 +505,7 @@ const A_CLIPS = 14;
     const n = prov ? pending : 0;
     inflight = true;
     api({ action: 'sync', cid, prov: prov || '', n })
-      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); if (Array.isArray(r.topUsers)) renderUsers(r.topUsers); dirty = true; $('#st').textContent = ''; })
+      .then(r => { inflight = false; pending -= n; store.set('pend', pending); r.scores.forEach(x => { scores[x.n] = x.s; pOnline[x.n] = x.p || 0; }); if (typeof r.online === 'number') $('#online').textContent = fmt(r.online); if (Array.isArray(r.chats)) renderChats(r.chats); if (Array.isArray(r.topUsers)) renderUsers(r.topUsers); if (r.warning) { $('#warnCount').textContent = `${r.warning.count}/${r.warning.max}`; $('#warnMsg').textContent = r.warning.msg; const dw = $('#dlgWarn'); if (dw && !dw.open) dw.showModal(); } dirty = true; $('#st').textContent = ''; })
       .catch(e => { inflight = false; if (e && e.message === 'blocked') return; $('#st').textContent = 'Koneksi bermasalah, mencoba lagi…'; });
   }
   setInterval(sync, 1000);
@@ -738,6 +745,7 @@ const A_CLIPS = 14;
       schedule();
     }, 6000 + Math.random() * 9000);
   })();
+  $('#warnOk').addEventListener('click', () => $('#dlgWarn').close());
   $('#volMusic').value = Math.round(musicVol * 100);
   $('#volSfx').value = Math.round(sfxVol * 100);
   $('#mbtn').addEventListener('click', () => $('#dlgSet').showModal());
